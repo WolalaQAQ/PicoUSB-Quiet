@@ -94,6 +94,16 @@ pwsh -File tests/check-package.ps1 -ZipPath dist/PicoUSB-Quiet-v<版本>.zip
 
 修改 `module/module.prop` 里的 `version` 和 `versionCode`，提交后推送标签 `v<版本>`。GitHub Actions 会检查标签与版本一致、构建、校验 ZIP，并发布带 ZIP 和 `SHA256SUMS.txt` 的 Release。带后缀的标签（如 `v1.1.0-rc.1`）会作为预发布。
 
+## 社区
+
+使用求助、交流和版本更新通知，欢迎加入 Pico-Enhance 社区。
+
+<a href="https://discord.gg/ueSEydeVD8"><img src="https://img.shields.io/badge/Discord-Join%20Pico--Enhance-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="加入 Pico-Enhance Discord"></a>
+
+**QQ 群：** 1129699813，用 QQ 扫描下方二维码即可加入。
+
+<img src="assets/community/qq-group-qr.png" alt="Pico-Enhance QQ 群二维码" width="240">
+
 ## 许可
 
 [MIT](LICENSE)。`src/native/zygisk.hpp` 按其自身许可证引入，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

@@ -117,6 +117,16 @@ Bump `version` and `versionCode` in `module/module.prop`, commit, then push a ta
 checks that the tag equals the version, builds, verifies the ZIP and publishes a Release with the ZIP and
 `SHA256SUMS.txt`. A tag with a suffix such as `v1.1.0-rc.1` becomes a pre-release.
 
+## Community
+
+Join the Pico-Enhance community for help, discussion and release announcements.
+
+<a href="https://discord.gg/ueSEydeVD8"><img src="https://img.shields.io/badge/Discord-Join%20Pico--Enhance-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join Pico-Enhance on Discord"></a>
+
+**QQ group:** 1129699813. Scan the code below with QQ to join.
+
+<img src="assets/community/qq-group-qr.png" alt="Pico-Enhance QQ group QR code" width="240">
+
 ## License
 
 [MIT](LICENSE). `src/native/zygisk.hpp` is vendored under its own license, see
