@@ -1,125 +1,146 @@
+<div align="center">
+
 # PicoUSB-Quiet
 
-[中文说明](README_zh.md)
+**Stop PICO OS from interrupting VR with "Exit current app" prompts and USB confirmation flashes whenever a USB device re-attaches.**
 
-A Magisk/Zygisk module for **PICO OS (Android 10)** that stops USB helper apps from interrupting a VR app
-when a USB device re-attaches (for example when you plug or unplug the charging cable of a dock).
+<p>
+  <a href="https://github.com/WolalaQAQ/PicoUSB-Quiet/releases"><img src="https://img.shields.io/github/v/release/WolalaQAQ/PicoUSB-Quiet?include_prereleases&style=flat-square&label=Release" alt="Release"></a>
+  <img src="https://img.shields.io/badge/Platform-PICO%20OS%20(Android%2010)-0078D4?style=flat-square" alt="Platform">
+  <img src="https://img.shields.io/badge/Root-Magisk%2027%2B%20%7C%20Zygisk-00AF9C?style=flat-square" alt="Magisk">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License"></a>
+</p>
 
-## The problem
+<p>
+  <strong>English</strong> · <a href="README_zh.md">简体中文</a>
+</p>
 
-The PICO 4 has one Type-C port. With a USB dock, plugging or unplugging the charger makes every USB device
-re-enumerate. Apps that register an activity for `USB_DEVICE_ATTACHED` (Cymple Link, the Paper tracker, ...)
-are then started by the system, and PICO reacts in two annoying ways:
+<p>
+  <a href="#the-problem-it-solves">Problem</a> ·
+  <a href="#supported-apps">Supported Apps</a> ·
+  <a href="#installation">Install</a> ·
+  <a href="#customizing-rulestxt">rules.txt</a> ·
+  <a href="#uninstall">Uninstall</a> ·
+  <a href="#how-it-works">How It Works</a> ·
+  <a href="#build-and-release">Build</a> ·
+  <a href="#community">Community</a>
+</p>
 
-1. **"Exit current app" prompt.** SystemExt treats the helper activity as an app switch and asks you to leave the
-   VR app you are in.
-2. **A brief panel flash.** Even once (1) is solved, PICO shows its own `UsbConfirmActivity` as a 2D panel for
-   about 0.2 s. It auto-confirms, but never ticks "always use", so it flashes on every attach.
+</div>
 
-## What this module does
+---
 
-The module runs a small helper inside `system_server`. It uses no method hooks and changes no APK.
+## The Problem It Solves
 
-| Rule kind | Effect | Where the change lives |
+PICO 4 has a single USB-C port. When you use a USB dock and plug or unplug the charging cable, every USB device re-enumerates. Android launches any helper app registered for `USB_DEVICE_ATTACHED` (such as Cymple Link or Paper Tracker), triggering two interruptions in PICO OS:
+
+1. **"Exit current app" dialog**: SystemExt treats the helper activity as a foreground app switch and asks you to leave your running VR app.
+2. **Brief 2D panel flash (~0.2 s)**: Even without the exit prompt, PICO's `UsbConfirmActivity` flashes on every attach because it auto-confirms without saving "always use".
+
+PicoUSB-Quiet eliminates both interruptions inside `system_server` with **no method hooks and no APK edits**.
+
+| Layer | What It Does | Persistence |
 |---|---|---|
-| **Activity rule** | Marks an activity as a *dialog-class* window (the manifest key `pico.vr.position`). SystemExt quick-allows those, so no "exit app" prompt. | In memory only. Removing the module and rebooting restores stock behaviour. |
-| **USB default rule** | The first time a matching device is seen, stores the app as that device's default handler (the system's own "always use" setting). PICO then starts the app directly and skips `UsbConfirmActivity`. | The system's normal USB settings file (`/data/system/users/0/usb_device_manager.xml`). |
+| **Activity rule** | Sets `pico.vr.position` to a dialog window class (`system_dialog`, `global_dialog`, or `near_dialog`) in `PackageManagerService` memory so SystemExt quick-allows it without prompting to exit VR. | Memory only—removing the module and rebooting reverts to stock behavior. |
+| **USB default rule** | On first attach of a matching USB device, registers the app as that device's default handler via Android's own `setDevicePackage` ("always use"), skipping `UsbConfirmActivity` on later attaches. | Standard Android USB settings (`/data/system/users/0/usb_device_manager.xml`). |
 
-Both rules are read from `rules.txt`, so other apps can be added without rebuilding.
+## Supported Apps
 
-## Supported apps
-
-| App | Rules | Status |
+| App | Rules Included | Status |
 |---|---|---|
-| **Cymple Link** (`com.example.cymple_link`) | activity + USB default | **Verified** on PICO 4 Pro, PICO OS 5.13.7, Cymple Link 1.9.4 and 1.9.5 |
-| **Paper eye-tracking dock** (`com.bridge.papertracker`) | activity only | **Not tested.** The maintainers have no Paper hardware. The names come from [hhhbwc/pico-paper-noplug-dialog](https://github.com/hhhbwc/pico-paper-noplug-dialog). The activity is allowed to start without the prompt, not blocked. No USB default rule is shipped because we do not know Paper's USB VID:PID. Please report results in an issue. |
+| **Cymple Link** (`com.example.cymple_link`) | Activity + USB default (6 VID:PID pairs from its `device_filter.xml`) | **Verified** on PICO 4 Pro, PICO OS 5.13.7, Cymple Link 1.9.4 & 1.9.5 |
+| **Paper eye-tracking dock** (`com.bridge.papertracker`) | Activity only | **Untested community rule.** Maintainers do not own Paper hardware. Package and activity names come from [hhhbwc/pico-paper-noplug-dialog](https://github.com/hhhbwc/pico-paper-noplug-dialog); the activity still starts normally without the exit prompt. No USB default rule is bundled because Paper's VID:PID is unknown. Feedback via issues is welcome. |
 
-The Paper rule is enabled by default in `rules.txt` and is ignored when Paper is not installed. Delete its line to
-disable it.
+The Paper rule is enabled by default in `rules.txt` and is silently ignored if Paper is not installed. Delete its line to disable it.
 
 ## Requirements
 
-- PICO headset on **Android 10** (tested on PICO 4 Pro, PICO OS 5.13.7). The helper refuses to run on other
-  Android versions.
-- Root with **Magisk 27+** and **Zygisk enabled**.
+- **PICO headset on Android 10** (`SDK 29`; verified on PICO 4 Pro / PICO OS 5.13.7). The helper refuses to run on other Android versions.
+- Root with **Magisk 27+** and **Zygisk enabled** (`arm64`).
 
-## Install
+## Installation
 
-1. Download `PicoUSB-Quiet-v<version>.zip` from [Releases](../../releases) and check it against `SHA256SUMS.txt`.
-2. Magisk app -> Modules -> Install from storage -> pick the ZIP -> reboot.
-3. Optional: edit `/data/adb/modules/pico_usb_quiet/rules.txt` (see below) and reboot.
+1. Download `PicoUSB-Quiet-v<version>.zip` from [Releases](https://github.com/WolalaQAQ/PicoUSB-Quiet/releases) and verify its checksum against `SHA256SUMS.txt`.
+2. Open **Magisk -> Modules -> Install from storage**, choose the ZIP, and **reboot**.
+3. *(Optional)* Verify the helper started via ADB:
+   ```sh
+   adb logcat -s PicoUSB-Quiet
+   ```
+   Expected output:
+   ```text
+   PicoUSB-Quiet: started with 2 target(s), 1 usb rule(s)
+   PicoUSB-Quiet: com.example.cymple_link/... position far -> system_dialog ok
+   ```
 
-After the reboot, `adb logcat -s PicoUSB-Quiet` should show lines like:
+> [!NOTE]
+> The **first time** a matching USB device attaches, seeing one brief flash is normal while the module saves that device's default handler (`default handler for usb ...`). Every attach after that is silent. Because Android stores defaults per exact device (including serial number), a different hardware unit flashes once on first use.
 
-```
-PicoUSB-Quiet: started with 2 target(s), 1 usb rule(s)
-PicoUSB-Quiet: com.example.cymple_link/... position far -> system_dialog ok
-```
+## Customizing `rules.txt`
 
-The first time a matching USB device is attached you may still see one flash. The module learns the device then
-and logs `default handler for usb ...`. Later attaches should be quiet. The default is stored per exact device
-(including its serial number), so a different board shows one flash on first use.
+Rules live at `/data/adb/modules/pico_usb_quiet/rules.txt` on the headset, so you can add other USB helper apps without rebuilding the module. Reboot after editing.
 
-## `rules.txt`
-
-```
+```text
 # Activity rule: <package> <activity class or .RelativeName> <position>
 #   position = system_dialog | global_dialog | near_dialog
 com.example.cymple_link com.example.cymple_link.UsbDeviceAttachedActivity system_dialog
 
 # USB default rule: usb-default <package> <vid:pid> [<vid:pid> ...]   (decimal or 0x hex)
-usb-default com.example.cymple_link 1027:24577 12346:4097
+usb-default com.example.cymple_link 1027:24577 1155:22336 4292:60000 6790:29987 1204:516 12346:4097
 ```
 
-To find an app's activity, run `adb shell dumpsys package <package>` and look at the activity filtered for
-`android.hardware.usb.action.USB_DEVICE_ATTACHED`. To find a device's VID:PID, read the app's `device_filter.xml`
-(values there are decimal) or, as root while the device is attached, `cat /sys/bus/usb/devices/*/idVendor`
-and `.../idProduct` (hex, so prefix `0x`). Edits take effect after a reboot. When you upgrade, your edited
-`rules.txt` is kept and the shipped one is saved next to it as `rules.txt.new`.
+- **Find an app's activity**: run `adb shell dumpsys package <package>` and locate the activity handling `android.hardware.usb.action.USB_DEVICE_ATTACHED`.
+- **Find a device's VID:PID**: check the app's `device_filter.xml` (decimal values) or, as root while the device is attached, inspect `/sys/bus/usb/devices/*/idVendor` and `idProduct` (hex values—prefix with `0x`).
+- **Upgrades**: installing a newer module version preserves your edited `rules.txt` and saves the newly shipped copy beside it as `rules.txt.new` when they differ.
 
 ## Uninstall
 
-Remove the module in Magisk and reboot. Activity changes disappear. USB default handlers already stored stay in
-`usb_device_manager.xml` and are harmless. Delete the `<preference>` entries from that file, or clear the app's
-defaults in settings, if you want them gone.
+Remove **PicoUSB-Quiet** in Magisk and reboot. All in-memory activity changes vanish immediately. Any saved USB default handlers remain harmlessly in `/data/system/users/0/usb_device_manager.xml`; delete their `<preference>` entries or clear the app's defaults in Android settings if you also want to remove those.
 
-## How it works
+---
 
-- `src/native/module.cpp`: a Zygisk module. In `system_server` it waits for `sys.boot_completed`, loads the
-  embedded DEX with `InMemoryDexClassLoader` and calls `QuietServer.start`. Every other process unloads it.
-- `src/java/org/picousbquiet/QuietServer.java`: once per second it (a) sets `pico.vr.position` on the matching
-  activities in `PackageManagerService`'s package data, and (b) lists attached USB devices and calls the system's
-  `UsbService.setDevicePackage` for new matching ones. Both use reflection on classes verified against PICO OS
-  5.13.7. The helper stops if the members are missing.
-- PICO's SystemExt quick-allows activities whose window class is `system_dialog`, `global_dialog` or
-  `near_dialog`. That is how rule kind 1 avoids the prompt.
+## How It Works
 
-## Limitations
+```mermaid
+flowchart LR
+    Zygisk["Zygisk Loader (module.cpp)"] -->|system_server only| Boot["Wait for sys.boot_completed"]
+    Boot -->|InMemoryDexClassLoader| Helper["QuietServer (1s loop)"]
+    Helper --> PMS["PMS.mPackages -> pico.vr.position"]
+    Helper --> USB["UsbService.setDevicePackage"]
+    PMS --> Quiet1["No 'Exit current app' prompt"]
+    USB --> Quiet2["No UsbConfirmActivity flash"]
+```
 
-- Android 10 PICO firmware only. Only PICO OS 5.13.7 was inspected. Other builds may differ.
-- Activity changes are applied about one second after boot and after a package is installed or updated.
-- This is a workaround for PICO's behaviour, not an official feature. A firmware update may change it.
+- **`src/native/module.cpp`**: Zygisk loader that unloads itself immediately in every non-`system_server` process. Inside `system_server`, it reads root-owned `classes.dex` and `rules.txt`, waits for `sys.boot_completed=1`, loads `classes.dex` via `InMemoryDexClassLoader`, and calls `org.picousbquiet.QuietServer.start(rules)`.
+- **`src/java/org/picousbquiet/QuietServer.java`**: Runs a 1-second daemon loop that (1) updates `pico.vr.position` via `IExtActivityInfo.updateAppFeature` (preserving existing `pico.vr.app.prop`) on matching activities in `PackageManagerService.mPackages`, and (2) calls `UsbService.setDevicePackage` once per newly seen matching USB device. Activity updates take effect within ~1 second after boot or app install/update. If expected firmware members are missing, the helper logs once and disables itself cleanly.
 
-## Build
+## Build and Release
 
-Needs PowerShell 7, JDK 17 and an Android SDK with `ndk;26.1.10909125`, `cmake;3.22.1`, `platforms;android-35`
-and `build-tools;35.0.0`.
+Requires **PowerShell 7 (`pwsh`)**, **JDK 17**, and an **Android SDK** with `ndk;26.1.10909125`, `cmake;3.22.1`, `platforms;android-35`, and `build-tools;35.0.0`.
 
 ```powershell
-$env:ANDROID_SDK_ROOT = 'C:\path\to\sdk'; $env:JAVA_HOME = 'C:\path\to\jdk17'
+$env:ANDROID_SDK_ROOT = 'C:\path\to\sdk'
+$env:JAVA_HOME = 'C:\path\to\jdk17'
 pwsh -File tools/build.ps1                                   # -> dist/PicoUSB-Quiet-v<version>.zip
 pwsh -File tests/check-package.ps1 -ZipPath dist/PicoUSB-Quiet-v<version>.zip
 ```
 
-## Release
+To release, bump `version` and `versionCode` in [`module/module.prop`](module/module.prop), commit, and push tag `v<version>`. GitHub Actions (`.github/workflows/release.yml`) verifies tag/version alignment, builds and validates the deterministic ZIP, and publishes the ZIP alongside `SHA256SUMS.txt` (tags containing `-`, such as `v1.1.0-rc.1`, are marked as prereleases).
 
-Bump `version` and `versionCode` in `module/module.prop`, commit, then push a tag `v<version>`. GitHub Actions
-checks that the tag equals the version, builds, verifies the ZIP and publishes a Release with the ZIP and
-`SHA256SUMS.txt`. A tag with a suffix such as `v1.1.0-rc.1` becomes a pre-release.
+## Pico-Enhance Ecosystem
+
+| Project | Purpose |
+|---|---|
+| [VD-PicoEnhance](https://github.com/WolalaQAQ/VD-PicoEnhance) | Hand tracking, passthrough, bitrate/resolution unlock, and QoL enhancements for Virtual Desktop on PICO |
+| [PicoET-Enhance](https://github.com/WolalaQAQ/PicoET-Enhance) | Real pupil diameter, independent per-eye expressions, 90/90 Hz tracking, on-headset tuning & LAN camera streaming for PICO 4 Pro |
+| [PicoFacialBridge](https://github.com/WolalaQAQ/PicoFacialBridge) | Headset-to-PC eye and face tracking bridge for PICO |
+| [UnifiedPicoModule](https://github.com/WolalaQAQ/UnifiedPicoModule) | VRCFaceTracking module receiving PICO eye and face tracking on PC |
+| [VRCFT-Enhance](https://github.com/WolalaQAQ/VRCFT-Enhance) | Low-latency polling and snapshot consistency patches for VRCFaceTracking |
+| [PicoRegionSwitch](https://github.com/WolalaQAQ/PicoRegionSwitch) | Offline on-headset CN / Global app switcher with isolated dual-region data banks |
+| **PicoUSB-Quiet** *(this repo)* | Suppresses PICO OS app-switch prompts and USB confirmation flashes on USB re-attach |
 
 ## Community
 
-Join the Pico-Enhance community for help, discussion and release announcements.
+Join the Pico-Enhance community for help, discussion, and release announcements.
 
 <a href="https://discord.gg/ueSEydeVD8"><img src="https://img.shields.io/badge/Discord-Join%20Pico--Enhance-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join Pico-Enhance on Discord"></a>
 
@@ -129,5 +150,4 @@ Join the Pico-Enhance community for help, discussion and release announcements.
 
 ## License
 
-[MIT](LICENSE). `src/native/zygisk.hpp` is vendored under its own license, see
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Licensed under the [MIT License](LICENSE). `src/native/zygisk.hpp` is vendored under its own license; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
