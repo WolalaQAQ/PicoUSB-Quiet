@@ -9,6 +9,7 @@
   <img src="https://img.shields.io/badge/Platform-PICO%20OS%20(Android%2010)-0078D4?style=flat-square" alt="Platform">
   <img src="https://img.shields.io/badge/Root-Magisk%2027%2B%20%7C%20Zygisk-00AF9C?style=flat-square" alt="Magisk">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License"></a>
+  <a href="https://wolalaqaq.github.io/PicoEnhance/"><img src="https://img.shields.io/badge/Suite-PicoEnhance-0A24FF?style=flat-square" alt="PicoEnhance"></a>
 </p>
 
 <p>
@@ -151,3 +152,7 @@ Join the Pico-Enhance community for help, discussion, and release announcements.
 ## License
 
 Licensed under the [MIT License](LICENSE). `src/native/zygisk.hpp` is vendored under its own license; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+---
+
+Part of the **[PicoEnhance](https://wolalaqaq.github.io/PicoEnhance/)** suite ([GitHub](https://github.com/WolalaQAQ/PicoEnhance)).

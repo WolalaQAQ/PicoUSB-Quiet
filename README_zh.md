@@ -9,6 +9,7 @@
   <img src="https://img.shields.io/badge/Platform-PICO%20OS%20(Android%2010)-0078D4?style=flat-square" alt="Platform">
   <img src="https://img.shields.io/badge/Root-Magisk%2027%2B%20%7C%20Zygisk-00AF9C?style=flat-square" alt="Magisk">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License"></a>
+  <a href="https://wolalaqaq.github.io/PicoEnhance/"><img src="https://img.shields.io/badge/Suite-PicoEnhance-0A24FF?style=flat-square" alt="PicoEnhance"></a>
 </p>
 
 <p>
@@ -151,3 +152,7 @@ pwsh -File tests/check-package.ps1 -ZipPath dist/PicoUSB-Quiet-v<版本>.zip
 ## 许可证
 
 采用 [MIT 许可证](LICENSE)。`src/native/zygisk.hpp` 按其自身许可证引入，详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
+---
+
+属于 **[PicoEnhance](https://wolalaqaq.github.io/PicoEnhance/)** 开源增强套件（[GitHub](https://github.com/WolalaQAQ/PicoEnhance)）。
